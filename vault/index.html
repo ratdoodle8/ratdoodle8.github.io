@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24182f">
+  <title>Music Vault</title>
+  <style>
+    :root{color-scheme:dark;--bg:#17121d;--panel:#251d2d;--panel2:#302639;--ink:#fff8f1;--muted:#c5b7ca;--accent:#f3a9cf;--line:#49384e;--danger:#ffc1a8}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#4a2b4b 0,transparent 52%),var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding:28px 24px 230px}
+    main{max-width:1050px;margin:auto}.topline{display:flex;align-items:center;gap:12px;color:var(--accent);font-size:.82rem;letter-spacing:.12em;text-transform:uppercase}.topline:before{content:"";height:1px;width:30px;background:currentColor}h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1;margin:12px 0 10px} .intro{color:var(--muted);margin:0 0 24px}
+    .tools{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px;margin:24px 0}.tools input,.tools select{width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:13px 15px;font:inherit}.tools label{font-size:.8rem;color:var(--muted);display:grid;gap:6px}
+    .artist{margin:22px 0 30px}.artist h2{font-size:1.1rem;margin:0 0 10px;color:var(--accent)}.album{border:1px solid var(--line);border-radius:15px;background:linear-gradient(120deg,#2b2031,#211a28);overflow:hidden;margin:10px 0}.album-head{width:100%;display:grid;grid-template-columns:74px 1fr auto;align-items:center;gap:14px;padding:12px;text-align:left;color:inherit;background:none;border:0;font:inherit;cursor:pointer}.cover{width:74px;height:74px;object-fit:cover;border-radius:10px;background:#49374d}.cover-fallback{display:grid;place-items:center;color:#f3a9cf;font-size:1.6rem}.album-name{font-weight:700;font-size:1.05rem}.album-meta{color:var(--muted);font-size:.84rem}.chevron{font-size:1.2rem;color:var(--accent);padding:0 9px}.songs{border-top:1px solid var(--line);padding:4px 12px 8px}.song{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 2px;border-bottom:1px solid #3c2e42}.song:last-child{border:0}.song-title{font-weight:600}.song-date{font-size:.8rem;color:var(--muted);margin-top:2px}.queue-add,button{font:inherit}.queue-add,.control,.minimize,.queue-toggle,.player-launch{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;cursor:pointer}.queue-add{padding:8px 11px}.queue-add:hover,.control:hover,.minimize:hover,.queue-toggle:hover{border-color:var(--accent)}.empty{border:1px dashed var(--line);border-radius:15px;padding:24px;color:var(--muted);text-align:center}
+    .player{position:fixed;z-index:20;right:18px;bottom:18px;width:min(380px,calc(100vw - 28px));background:#211a27;border:1px solid #614565;border-radius:17px;box-shadow:0 12px 45px #0009;overflow:hidden}.player-top{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 0}.player-label{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}.minimize{font-size:.78rem;padding:6px 9px}.radio{display:block;width:100%;height:88px;object-fit:contain;margin:3px auto 0;image-rendering:auto}.now-playing{text-align:center;padding:0 14px}.now-title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.now-artist{font-size:.82rem;color:var(--muted)}.seek{width:calc(100% - 28px);display:block;margin:10px 14px 3px;accent-color:var(--accent)}.time-row{display:flex;justify-content:space-between;margin:0 14px;font-size:.72rem;color:var(--muted)}.controls{display:flex;justify-content:center;gap:7px;padding:11px 10px}.control{width:39px;height:37px;font-size:1rem}.control.main{background:var(--accent);color:#24182f;border-color:var(--accent);font-weight:800}.queue-toggle{margin:0 12px 12px;width:calc(100% - 24px);padding:9px}.queue-list{border-top:1px solid var(--line);max-height:160px;overflow:auto;padding:5px 12px 12px}.queue-item{display:flex;justify-content:space-between;gap:8px;padding:6px 0;color:var(--muted);font-size:.83rem}.queue-item.current{color:var(--ink)}.queue-empty{color:var(--muted);font-size:.85rem;padding:8px 0}.player.collapsed{width:auto;overflow:visible;border:0;background:transparent;box-shadow:none}.player.collapsed .player-content{display:none}.player.collapsed .player-top{padding:0}.player-launch{display:none;width:58px;height:58px;border-radius:50%;background:#2b2031;border:1px solid var(--accent);box-shadow:0 6px 24px #0008;font-size:1.35rem}.player.collapsed .player-launch{display:block}.player.collapsed .minimize{display:none}
+    .notice{margin:14px 0 0;border-radius:12px;background:#422c28;color:#ffe4d4;padding:12px 14px;font-size:.9rem}.lightbox{position:fixed;inset:0;z-index:50;background:#000d;display:grid;place-items:center;padding:20px}.lightbox img{max-width:min(92vw,850px);max-height:88vh;object-fit:contain;border-radius:10px}.lightbox button{position:absolute;right:18px;top:16px;padding:10px 14px;background:#251d2d;color:white;border:1px solid var(--line);border-radius:10px}
+    @media(max-width:620px){body{padding:22px 14px 100px}.tools{grid-template-columns:1fr}.album-head{grid-template-columns:60px 1fr auto;gap:11px}.cover{width:60px;height:60px}.player{right:10px;bottom:10px}.player:not(.collapsed){width:min(380px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto}.radio{height:75px}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="topline">Ratdoodle Club</div>
+  <h1>Music Vault</h1>
+  <p class="intro">A little library of songs, albums, and collections.</p>
+  <div class="tools">
+    <label>Search songs and albums<input id="search" type="search" placeholder="Search by song or album title…" autocomplete="off"></label>
+    <label>Sort albums<select id="sort"><option value="oldest">Oldest to newest</option><option value="newest">Newest to oldest</option></select></label>
+  </div>
+  <div id="status" class="notice" hidden></div>
+  <div id="library" aria-live="polite"><div class="empty">Loading the vault…</div></div>
+</main>
+
+<aside id="player" class="player" aria-label="Music player">
+  <button class="player-launch" id="launch" aria-label="Open music player">♫</button>
+  <div class="player-content">
+    <div class="player-top"><span class="player-label">Ratdoodle Radio</span><button class="minimize" id="minimize">Minimize</button></div>
+    <img class="radio" src="/shared/musicvault/radio-placeholder.png" alt="Placeholder radio graphic">
+    <div class="now-playing"><div class="now-title" id="nowTitle">Choose a song</div><div class="now-artist" id="nowArtist">Nothing playing</div></div>
+    <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="Song position">
+    <div class="time-row"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+    <div class="controls">
+      <button class="control" id="shuffle" title="Toggle shuffle" aria-label="Toggle shuffle">🔀</button>
+      <button class="control" id="back" title="Previous song" aria-label="Previous song">⏮</button>
+      <button class="control main" id="play" title="Play" aria-label="Play">▶</button>
+      <button class="control" id="stop" title="Stop" aria-label="Stop">■</button>
+      <button class="control" id="skip" title="Next song" aria-label="Next song">⏭</button>
+      <button class="control" id="order" title="Play in order" aria-label="Play in order">☷</button>
+    </div>
+    <button class="queue-toggle" id="queueToggle" aria-expanded="false">Show queue ▾</button>
+    <div class="queue-list" id="queueList" hidden></div>
+    <audio id="audio" preload="none"></audio>
+  </div>
+</aside>
+<div id="lightbox" class="lightbox" hidden><button id="closeLightbox">Close</button><img alt="Full-size album cover"></div>
+
+<script>
+// The protected Worker should provide this catalog only to active members.
+// Each item: {artist,title,cover,coverFull,date,songs:[{title,date,src}]}
+const CATALOG_URL = "/music-vault/catalog";
+const MEDIA_URL = "/music-vault/media"; // Worker verifies membership on every media request.
+const sample = [];
+let albums = sample, queue = [], currentIndex = -1, shuffleOn = false, orderOn = true;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const media = (path, size="full") => `${MEDIA_URL}?path=${encodeURIComponent(path)}&size=${size}`;
+const dateValue = a => Date.parse(a.date || "") || 0;
+function render(){
+  const q = $("search").value.trim().toLowerCase(), direction = $("sort").value === "newest" ? -1 : 1;
+  const filtered = albums.map(a=>({...a,songs:(a.songs||[]).filter(s=>!q||s.title.toLowerCase().includes(q)||a.title.toLowerCase().includes(q))}))
+    .filter(a=>(!q||a.title.toLowerCase().includes(q)||a.songs.length)).sort((a,b)=>direction*(dateValue(a)-dateValue(b)));
+  if(!filtered.length){$("library").innerHTML='<div class="empty">No matching albums or songs.</div>';return;}
+  $("library").innerHTML=filtered.map((a,i)=>`<section class="artist"><h2>${esc(a.artist)}</h2><article class="album">
+    <button class="album-head" data-album="${i}" aria-expanded="${q?"true":"false"}">
+      ${a.cover?`<img class="cover" data-cover="${esc(a.cover)}" data-full="${esc(a.coverFull||a.cover)}" src="${media(a.cover,"thumb")}" alt="${esc(a.title)} album cover">`:`<span class="cover cover-fallback">♫</span>`}
+      <span><span class="album-name">${esc(a.title)}</span><br><span class="album-meta">${a.date?esc(a.date):""}${a.songs.length?` · ${a.songs.length} song${a.songs.length===1?"":"s"}`:""}</span></span><span class="chevron">${q?"⌄":"⌄"}</span>
+    </button><div class="songs" ${q?"":"hidden"}>${a.songs.map((s,j)=>`<div class="song"><div><div class="song-title">${esc(s.title)}</div><div class="song-date">${s.date?esc(s.date):""}</div></div><button class="queue-add" data-play="${esc(a.artist)}|${esc(a.title)}|${j}" aria-label="Play and queue ${esc(s.title)}">Play + queue</button></div>`).join("")}</div>
+  </article></section>`).join("");
+  document.querySelectorAll(".album-head").forEach(b=>b.addEventListener("click",e=>{if(e.target.closest(".cover"))return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute("aria-expanded",String(!body.hidden));}));
+  document.querySelectorAll(".cover").forEach(img=>img.addEventListener("click",e=>{e.stopPropagation();const full=$("lightbox").querySelector("img");full.src=media(img.dataset.full,"full");full.alt=img.alt;$("lightbox").hidden=false;}));
+  document.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>{const [artist,title,n]=b.dataset.play.split("|");const album=albums.find(a=>a.artist===artist&&a.title===title);addQueue((album.songs||[])[Number(n)],album);}));
+}
+function addQueue(song,album){if(!song)return;queue.push({...song,artist:album.artist,album:album.title});if(currentIndex<0)playAt(0);else renderQueue();}
+function playAt(i){if(!queue.length)return;currentIndex=(i+queue.length)%queue.length;const t=queue[currentIndex];$("audio").src=media(t.src,"audio");$("nowTitle").textContent=t.title;$("nowArtist").textContent=`${t.artist} · ${t.album}`;$("audio").play().then(()=>setPlayState(true)).catch(()=>setPlayState(false));renderQueue();}
+function setPlayState(playing){$("play").textContent=playing?"Ⅱ":"▶";$("play").title=playing?"Pause":"Play";$("play").setAttribute("aria-label",playing?"Pause":"Play");}
+function renderQueue(){$("queueList").innerHTML=queue.length?queue.map((t,i)=>`<div class="queue-item ${i===currentIndex?"current":""}"><span>${i===currentIndex?"♫ ":""}${esc(t.title)} — ${esc(t.artist)}</span></div>`).join(""):'<div class="queue-empty">Your queue is empty.</div>';}
+function fmt(n){if(!Number.isFinite(n))return"0:00";return `${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,"0")}`;}
+$("search").addEventListener("input",render);$("sort").addEventListener("change",render);
+$("minimize").onclick=()=>$("player").classList.add("collapsed");$("launch").onclick=()=>$("player").classList.remove("collapsed");
+$("queueToggle").onclick=()=>{const panel=$("queueList"),open=panel.hidden;panel.hidden=!open;$("queueToggle").textContent=open?"Hide queue ▴":"Show queue ▾";$("queueToggle").setAttribute("aria-expanded",String(open));};
+$("play").onclick=()=>{const a=$("audio");if(!a.src&&queue.length){playAt(0);return;}if(a.paused)a.play().then(()=>setPlayState(true)).catch(()=>{});else a.pause();};
+$("stop").onclick=()=>{const a=$("audio");a.pause();a.currentTime=0;setPlayState(false);};$("back").onclick=()=>playAt(currentIndex-1);$("skip").onclick=()=>playAt(currentIndex+1);
+$("shuffle").onclick=()=>{shuffleOn=true;orderOn=false;$("shuffle").style.color="var(--accent)";$("order").style.color="";};$("order").onclick=()=>{orderOn=true;shuffleOn=false;$("order").style.color="var(--accent)";$("shuffle").style.color="";};
+$("audio").addEventListener("play",()=>setPlayState(true));$("audio").addEventListener("pause",()=>setPlayState(false));$("audio").addEventListener("ended",()=>{if(shuffleOn)playAt(Math.floor(Math.random()*queue.length));else playAt(currentIndex+1);});
+$("audio").addEventListener("timeupdate",()=>{const a=$("audio");$("seek").value=a.duration?a.currentTime/a.duration*1000:0;$("elapsed").textContent=fmt(a.currentTime);$("duration").textContent=fmt(a.duration);});$("seek").oninput=()=>{const a=$("audio");if(a.duration)a.currentTime=Number($("seek").value)/1000*a.duration;};
+$("closeLightbox").onclick=()=>{$("lightbox").hidden=true;};$("lightbox").onclick=e=>{if(e.target===$("lightbox"))$("lightbox").hidden=true;};
+async function loadCatalog(){try{const r=await fetch(CATALOG_URL,{credentials:"include"});if(r.status===401||r.status===403)throw new Error("Sign in with an active Ratdoodle Club membership to access the Music Vault.");if(!r.ok)throw new Error("The vault catalog could not be loaded.");const data=await r.json();albums=Array.isArray(data)?data:(data.albums||[]);$("status").hidden=true;render();}catch(e){albums=[];$("library").innerHTML='<div class="empty">Music Vault is unavailable right now.</div>';$("status").textContent=e.message+" This page needs the protected music-vault Worker endpoints connected.";$("status").hidden=false;}}
+renderQueue();loadCatalog();
+</script>
+</body>
+</html>
