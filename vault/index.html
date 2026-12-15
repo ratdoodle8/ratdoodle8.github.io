@@ -63,9 +63,12 @@ const MUSIC_ROOT = "/shared/musicvault/";
 let albums = [], queue = [], currentIndex = -1, shuffleOn = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const media = path => MUSIC_ROOT + String(path||"").replace(/^\/+/,"");
+const media = path => MUSIC_ROOT + String(path||"").replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
 const dateValue = a => Date.parse(a.date || "") || 0;
 function albumWithCover(album){
+  // Optional ISO date prefix in the album folder, for chronological sorting.
+  const dated = String(album.title || "").match(/^(\d{4}-\d{2}-\d{2}) - (.+)$/);
+  if(dated && !Number.isNaN(Date.parse(dated[1]))) album = {...album, date: dated[1], title: dated[2]};
   const song = (album.songs || []).find(s => typeof s.src === "string" && s.src.includes("/"));
   const folder = song ? song.src.slice(0, song.src.lastIndexOf("/") + 1) : "";
   const cover = folder ? folder + "ac.png" : (album.cover || "");
@@ -73,21 +76,24 @@ function albumWithCover(album){
 }
 function render(){
   const q = $("search").value.trim().toLowerCase(), direction = $("sort").value === "newest" ? -1 : 1;
+  const dated = albums.length > 0 && albums.every(a => dateValue(a));
+  $("sort").options[0].textContent = dated ? "Oldest to newest" : "A to Z";
+  $("sort").options[1].textContent = dated ? "Newest to oldest" : "Z to A";
   const filtered = albums.map(a=>({...a,songs:(a.songs||[]).filter(s=>!q||s.title.toLowerCase().includes(q)||a.title.toLowerCase().includes(q))}))
-    .filter(a=>(!q||a.title.toLowerCase().includes(q)||a.songs.length)).sort((a,b)=>direction*(dateValue(a)-dateValue(b)));
+    .filter(a=>(!q||a.title.toLowerCase().includes(q)||a.songs.length)).sort((a,b)=>direction*(dated ? dateValue(a)-dateValue(b) : a.title.localeCompare(b.title) || a.artist.localeCompare(b.artist)));
   if(!filtered.length){$("library").innerHTML='<div class="empty">No matching albums or songs.</div>';return;}
   $("library").innerHTML=filtered.map((a,i)=>`<section class="artist"><h2>${esc(a.artist)}</h2><article class="album">
     <button class="album-head" data-album="${i}" aria-expanded="${q?"true":"false"}">
       ${a.cover?`<img class="cover" loading="lazy" data-cover="${esc(a.cover)}" data-full="${esc(a.coverFull||a.cover)}" src="${media(a.cover,"thumb")}" alt="${esc(a.title)} album cover">`:`<span class="cover cover-fallback">♫</span>`}
       <span><span class="album-name">${esc(a.title)}</span><br><span class="album-meta">${a.date?esc(a.date):""}${a.songs.length?` · ${a.songs.length} song${a.songs.length===1?"":"s"}`:""}</span></span><span class="chevron">${q?"⌄":"⌄"}</span>
-    </button><div class="songs" ${q?"":"hidden"}>${a.songs.map((s,j)=>`<div class="song"><div><div class="song-title">${esc(s.title)}</div><div class="song-date">${s.date?esc(s.date):""}</div></div><button class="queue-add" data-play="${esc(a.artist)}|${esc(a.title)}|${j}" aria-label="Play and queue ${esc(s.title)}">Play + queue</button></div>`).join("")}</div>
+    </button><div class="songs" ${q?"":"hidden"}>${a.songs.map((s,j)=>`<div class="song"><div><div class="song-title">${esc(s.title)}</div><div class="song-date">${s.date?esc(s.date):""}</div></div><button class="queue-add" data-play="${esc(s.src)}" aria-label="Play and queue ${esc(s.title)}">Play + queue</button></div>`).join("")}</div>
   </article></section>`).join("");
   document.querySelectorAll(".album-head").forEach(b=>b.addEventListener("click",e=>{if(e.target.closest(".cover"))return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute("aria-expanded",String(!body.hidden));}));
   document.querySelectorAll("img.cover").forEach(img=>img.addEventListener("error",()=>{const fallback=document.createElement("span");fallback.className="cover cover-fallback";fallback.textContent="♫";img.replaceWith(fallback);},{once:true}));
   document.querySelectorAll("img.cover").forEach(img=>img.addEventListener("click",e=>{e.stopPropagation();const full=$("lightbox").querySelector("img");const fallback=$("coverFallback");fallback.hidden=true;full.hidden=false;full.onerror=()=>{full.hidden=true;fallback.hidden=false;};full.src=media(img.dataset.full,"full");full.alt=img.alt;$("lightbox").hidden=false;}));
-  document.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>{const [artist,title,n]=b.dataset.play.split("|");const album=albums.find(a=>a.artist===artist&&a.title===title);addQueue((album.songs||[])[Number(n)],album);}));
+  document.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>{const album=albums.find(a=>(a.songs||[]).some(s=>s.src===b.dataset.play));if(album)addQueue(album.songs.find(s=>s.src===b.dataset.play),album);}));
 }
-function addQueue(song,album){if(!song)return;queue.push({...song,artist:album.artist,album:album.title});if(currentIndex<0)playAt(0);else renderQueue();}
+function addQueue(song,album){if(!song)return;queue.push({...song,artist:album.artist,album:album.title});playAt(queue.length-1);}
 function playAt(i){if(!queue.length)return;currentIndex=(i+queue.length)%queue.length;const t=queue[currentIndex];$("audio").src=media(t.src,"audio");$("nowTitle").textContent=t.title;$("nowArtist").textContent=`${t.artist} · ${t.album}`;$("audio").play().then(()=>setPlayState(true)).catch(()=>setPlayState(false));renderQueue();}
 function setPlayState(playing){$("play").querySelector(".symbol").textContent=playing?"Ⅱ":"▶";$("play").querySelector("small").textContent=playing?"Pause":"Play";$("play").title=playing?"Pause song":"Play song";$("play").setAttribute("aria-label",playing?"Pause song":"Play song");}
 function setPlaybackMode(shuffle){shuffleOn=shuffle;$("modeSymbol").textContent=shuffle?"≡":"🔀";$("modeLabel").textContent=shuffle?"Ordered":"Shuffle";$("shuffle").title=shuffle?"Switch to ordered playback":"Turn shuffle on";$("shuffle").setAttribute("aria-label",shuffle?"Switch to ordered playback":"Turn shuffle on");$("shuffle").setAttribute("aria-pressed",String(shuffle));}

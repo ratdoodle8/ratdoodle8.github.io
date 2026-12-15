@@ -1,33 +1,40 @@
-[
-  {
-    "artist": "Ratdoodle",
-    "title": "Album Name",
-    "date": "2026-12-01",
-    "songs": [
-      {
-        "title": "Song One",
-        "date": "2026-12-01",
-        "src": "Ratdoodle/Album Name/Song One.mp3"
-      },
-      {
-        "title": "Song Two",
-        "date": "2026-12-01",
-        "src": "Ratdoodle/Album Name/Song Two.mp3"
-      }
-    ]
-  },
-  {
-    "artist": "Ratdoodle",
-    "title": "Loose Songs",
-    "date": "2026-12-10",
-    "cover": "Ratdoodle/Loose Songs/ac.png",
-    "coverFull": "Ratdoodle/Loose Songs/ac.png",
-    "songs": [
-      {
-        "title": "Song Three",
-        "date": "2026-12-10",
-        "src": "Ratdoodle/Loose Songs/Song Three.mp3"
-      }
-    ]
-  }
-]
+---
+layout: null
+permalink: /shared/musicvault/catalog.json
+---
+{%- assign first_album = true -%}
+{
+  "albums": [
+    {%- for cover in site.static_files -%}
+      {%- if cover.name == "ac.png" and cover.path contains "/shared/musicvault/" -%}
+        {%- assign folder_path = cover.path | remove_first: "/shared/musicvault/" -%}
+        {%- assign parts = folder_path | split: "/" -%}
+        {%- if parts.size == 3 and parts[2] == "ac.png" -%}
+          {%- unless first_album -%},{%- endunless -%}
+          {%- assign first_album = false -%}
+          {
+            "artist": {{ parts[0] | jsonify }},
+            "title": {{ parts[1] | jsonify }},
+            "cover": {{ folder_path | jsonify }},
+            "songs": [
+              {%- assign first_song = true -%}
+              {%- for track in site.static_files -%}
+                {%- if track.path contains "/shared/musicvault/" -%}
+                  {%- assign track_path = track.path | remove_first: "/shared/musicvault/" -%}
+                  {%- assign track_parts = track_path | split: "/" -%}
+                  {%- assign extension = track.extname | downcase -%}
+                  {%- assign audio_extensions = ".mp3,.m4a,.wav,.ogg,.flac,.aac,.opus" | split: "," -%}
+                  {%- if track_parts.size == 3 and track_parts[0] == parts[0] and track_parts[1] == parts[1] and audio_extensions contains extension -%}
+                    {%- unless first_song -%},{%- endunless -%}
+                    {%- assign first_song = false -%}
+                    {"title": {{ track.basename | jsonify }}, "src": {{ track_path | jsonify }}}
+                  {%- endif -%}
+                {%- endif -%}
+              {%- endfor -%}
+            ]
+          }
+        {%- endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+  ]
+}
