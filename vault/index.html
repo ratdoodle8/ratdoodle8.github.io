@@ -21,7 +21,6 @@
   </style>
 </head>
 <body>
-
 <main>
   <h1>MUSIC VAULT</h1>
   <div class="topnav"><span></span><a class="pill home" href="/">Home</a></div>
@@ -57,16 +56,21 @@
 <div id="lightbox" class="lightbox" hidden><button class="pill" id="closeLightbox">Close</button><img alt="Full-size album cover"><div id="coverFallback" class="cover-fallback-large" hidden>Album cover unavailable</div></div>
 
 <script>
-// The protected Worker should provide this catalog only to active members.
-// Each item: {artist,title,cover,coverFull,date,songs:[{title,date,src}]}
-const CATALOG_URL = "/music-vault/catalog";
-const MEDIA_URL = "/music-vault/media"; // Worker verifies membership on every media request.
-const sample = [];
-let albums = sample, queue = [], currentIndex = -1, shuffleOn = false;
+// Catalog shape: [{artist,title,date,songs:[{title,date,src:"Artist/Album/song.mp3"}]}]
+// Place ac.png beside the songs in each album folder.
+const CATALOG_URL = "/shared/musicvault/catalog.json";
+const MUSIC_ROOT = "/shared/musicvault/";
+let albums = [], queue = [], currentIndex = -1, shuffleOn = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const media = (path, size="full") => `${MEDIA_URL}?path=${encodeURIComponent(path)}&size=${size}`;
+const media = path => MUSIC_ROOT + String(path||"").replace(/^\/+/,"");
 const dateValue = a => Date.parse(a.date || "") || 0;
+function albumWithCover(album){
+  const song = (album.songs || []).find(s => typeof s.src === "string" && s.src.includes("/"));
+  const folder = song ? song.src.slice(0, song.src.lastIndexOf("/") + 1) : "";
+  const cover = folder ? folder + "ac.png" : (album.cover || "");
+  return {...album, cover, coverFull: folder ? cover : (album.coverFull || cover)};
+}
 function render(){
   const q = $("search").value.trim().toLowerCase(), direction = $("sort").value === "newest" ? -1 : 1;
   const filtered = albums.map(a=>({...a,songs:(a.songs||[]).filter(s=>!q||s.title.toLowerCase().includes(q)||a.title.toLowerCase().includes(q))}))
@@ -74,12 +78,13 @@ function render(){
   if(!filtered.length){$("library").innerHTML='<div class="empty">No matching albums or songs.</div>';return;}
   $("library").innerHTML=filtered.map((a,i)=>`<section class="artist"><h2>${esc(a.artist)}</h2><article class="album">
     <button class="album-head" data-album="${i}" aria-expanded="${q?"true":"false"}">
-      ${a.cover?`<img class="cover" data-cover="${esc(a.cover)}" data-full="${esc(a.coverFull||a.cover)}" src="${media(a.cover,"thumb")}" alt="${esc(a.title)} album cover">`:`<span class="cover cover-fallback">♫</span>`}
+      ${a.cover?`<img class="cover" loading="lazy" data-cover="${esc(a.cover)}" data-full="${esc(a.coverFull||a.cover)}" src="${media(a.cover,"thumb")}" alt="${esc(a.title)} album cover">`:`<span class="cover cover-fallback">♫</span>`}
       <span><span class="album-name">${esc(a.title)}</span><br><span class="album-meta">${a.date?esc(a.date):""}${a.songs.length?` · ${a.songs.length} song${a.songs.length===1?"":"s"}`:""}</span></span><span class="chevron">${q?"⌄":"⌄"}</span>
     </button><div class="songs" ${q?"":"hidden"}>${a.songs.map((s,j)=>`<div class="song"><div><div class="song-title">${esc(s.title)}</div><div class="song-date">${s.date?esc(s.date):""}</div></div><button class="queue-add" data-play="${esc(a.artist)}|${esc(a.title)}|${j}" aria-label="Play and queue ${esc(s.title)}">Play + queue</button></div>`).join("")}</div>
   </article></section>`).join("");
   document.querySelectorAll(".album-head").forEach(b=>b.addEventListener("click",e=>{if(e.target.closest(".cover"))return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute("aria-expanded",String(!body.hidden));}));
-  document.querySelectorAll(".cover").forEach(img=>img.addEventListener("click",e=>{e.stopPropagation();const full=$("lightbox").querySelector("img");const fallback=$("coverFallback");fallback.hidden=true;full.hidden=false;full.onerror=()=>{full.hidden=true;fallback.hidden=false;};full.src=media(img.dataset.full,"full");full.alt=img.alt;$("lightbox").hidden=false;}));
+  document.querySelectorAll("img.cover").forEach(img=>img.addEventListener("error",()=>{const fallback=document.createElement("span");fallback.className="cover cover-fallback";fallback.textContent="♫";img.replaceWith(fallback);},{once:true}));
+  document.querySelectorAll("img.cover").forEach(img=>img.addEventListener("click",e=>{e.stopPropagation();const full=$("lightbox").querySelector("img");const fallback=$("coverFallback");fallback.hidden=true;full.hidden=false;full.onerror=()=>{full.hidden=true;fallback.hidden=false;};full.src=media(img.dataset.full,"full");full.alt=img.alt;$("lightbox").hidden=false;}));
   document.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>{const [artist,title,n]=b.dataset.play.split("|");const album=albums.find(a=>a.artist===artist&&a.title===title);addQueue((album.songs||[])[Number(n)],album);}));
 }
 function addQueue(song,album){if(!song)return;queue.push({...song,artist:album.artist,album:album.title});if(currentIndex<0)playAt(0);else renderQueue();}
@@ -98,8 +103,8 @@ $("shuffle").onclick=()=>setPlaybackMode(!shuffleOn);
 $("audio").addEventListener("play",()=>setPlayState(true));$("audio").addEventListener("pause",()=>setPlayState(false));$("audio").addEventListener("ended",()=>playAt(shuffleOn?randomQueueIndex():currentIndex+1));
 $("audio").addEventListener("timeupdate",()=>{const a=$("audio");$("seek").value=a.duration?a.currentTime/a.duration*1000:0;$("elapsed").textContent=fmt(a.currentTime);$("duration").textContent=fmt(a.duration);});$("seek").oninput=()=>{const a=$("audio");if(a.duration)a.currentTime=Number($("seek").value)/1000*a.duration;};
 $("closeLightbox").onclick=()=>{$("lightbox").hidden=true;};$("lightbox").onclick=e=>{if(e.target===$("lightbox"))$("lightbox").hidden=true;};
-async function loadCatalog(){try{const r=await fetch(CATALOG_URL,{credentials:"include"});if(r.status===401||r.status===403)throw new Error("Sign in with an active Ratdoodle Club membership to access the Music Vault.");if(!r.ok)throw new Error("The vault catalog could not be loaded.");const data=await r.json();albums=Array.isArray(data)?data:(data.albums||[]);$("status").hidden=true;render();}catch(e){albums=[];$("library").innerHTML='<div class="empty">Music Vault is unavailable right now.</div>';$("status").textContent=e.message+" This page needs the protected music-vault Worker endpoints connected.";$("status").hidden=false;}}
-renderQueue();loadCatalog();
+async function loadCatalog(){try{const r=await fetch(CATALOG_URL,{cache:"no-cache"});if(!r.ok)throw new Error();const data=await r.json();albums=(Array.isArray(data)?data:(data.albums||[])).map(albumWithCover);$("status").hidden=true;render();}catch{albums=[];$("library").innerHTML='<div class="empty">The vault catalog could not be loaded.</div>';$("status").textContent="This page reads /shared/musicvault/catalog.json, which maps your existing album folders and song files.";$("status").hidden=false;}}
+renderQueue();setPlaybackMode(false);loadCatalog();
 </script>
 </body>
 </html>

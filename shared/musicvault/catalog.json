@@ -1,0 +1,33 @@
+[
+  {
+    "artist": "Ratdoodle",
+    "title": "Album Name",
+    "date": "2026-12-01",
+    "songs": [
+      {
+        "title": "Song One",
+        "date": "2026-12-01",
+        "src": "Ratdoodle/Album Name/Song One.mp3"
+      },
+      {
+        "title": "Song Two",
+        "date": "2026-12-01",
+        "src": "Ratdoodle/Album Name/Song Two.mp3"
+      }
+    ]
+  },
+  {
+    "artist": "Ratdoodle",
+    "title": "Loose Songs",
+    "date": "2026-12-10",
+    "cover": "Ratdoodle/Loose Songs/ac.png",
+    "coverFull": "Ratdoodle/Loose Songs/ac.png",
+    "songs": [
+      {
+        "title": "Song Three",
+        "date": "2026-12-10",
+        "src": "Ratdoodle/Loose Songs/Song Three.mp3"
+      }
+    ]
+  }
+]
