@@ -1,7 +1,8 @@
 ---
 layout: null
 # Add optional release dates using "Artist/Album" keys.
-release_dates: {}
+release_dates: {"Ratdoodle/Ratdoodle": "2026-01-30"
+  "Ratdoodle/DEViL HORNED CAROLiNA LOVER GiRL": "2026-09-01"}
 permalink: /shared/musicvault/catalog.json
 ---
 {%- assign first_album = true -%}
