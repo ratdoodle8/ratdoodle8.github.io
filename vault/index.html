@@ -78,7 +78,7 @@ const dateValue = a => {
   const value = Date.parse(releaseDate(a));
   return Number.isFinite(value) ? value : null;
 };
-let albums = [], tracks = [], queue = [], playbackHistory = [], currentTrack = null;
+let albums = [], tracks = [], queue = [], playbackHistory = [], currentTrack = null, orderedAnchor = null;
 let shuffleOn = false, autoplayOn = true;
 
 function albumWithCover(album){
@@ -107,8 +107,9 @@ function makeTracks(list){
     seen.add(song.src);
     result.push({...song, artist:album.artist, album:album.title});
   }
-  return result.sort((a,b) => compare(a.title,b.title) || compare(a.artist,b.artist) ||
-    compare(a.album,b.album) || compare(a.src,b.src));
+  // Keep each album together in ordered playback.
+  return result.sort((a,b) => compare(a.artist,b.artist) || compare(a.album,b.album) ||
+    compare(a.title,b.title) || compare(a.src,b.src));
 }
 function render(){
   const q = $("search").value.trim().toLowerCase();
@@ -168,9 +169,13 @@ function enqueue(track){
   if(!queue.some(t=>t.src===track.src)) queue.push(track);
   renderQueue();
 }
-function startTrack(track, remember=true){
+function startTrack(track, remember=true, source="direct"){
   if(!track) return;
-  if(remember && currentTrack && currentTrack.src!==track.src) playbackHistory.push(currentTrack);
+  if(remember && currentTrack && currentTrack.src!==track.src)
+    playbackHistory.push({track:currentTrack, anchor:orderedAnchor});
+  // Queue playback temporarily interrupts the ordered position.
+  if(source==="direct" || source==="library" || (source==="queue" && !orderedAnchor))
+    orderedAnchor=track;
   currentTrack=track;
   queue=queue.filter(t=>t.src!==track.src);
   const audio=$("audio");
@@ -183,7 +188,7 @@ function startTrack(track, remember=true){
 }
 function nextLibraryTrack(shuffle){
   if(!tracks.length) return null;
-  const index=currentTrack ? tracks.findIndex(t=>t.src===currentTrack.src) : -1;
+  const index=orderedAnchor ? tracks.findIndex(t=>t.src===orderedAnchor.src) : -1;
   if(shuffle){
     const choices=tracks.filter(t=>!currentTrack || t.src!==currentTrack.src);
     return choices.length ? choices[Math.floor(Math.random()*choices.length)] : tracks[0];
@@ -191,8 +196,8 @@ function nextLibraryTrack(shuffle){
   return tracks[(index+1)%tracks.length];
 }
 function advance(automatic){
-  if(queue.length){startTrack(queue[0]);return;}
-  if(!automatic || autoplayOn){startTrack(nextLibraryTrack(shuffleOn));return;}
+  if(queue.length){startTrack(queue[0],true,"queue");return;}
+  if(!automatic || autoplayOn){startTrack(nextLibraryTrack(shuffleOn),true,"library");return;}
   setPlayState(false);
 }
 function setPlayState(playing){
@@ -233,7 +238,7 @@ $("queueToggle").onclick=()=>{
 };
 $("queueList").addEventListener("click",e=>{
   const b=e.target.closest("[data-queue-index]");
-  if(b) startTrack(queue[Number(b.dataset.queueIndex)]);
+  if(b) startTrack(queue[Number(b.dataset.queueIndex)],true,"queue");
 });
 $("play").onclick=()=>{
   const audio=$("audio");
@@ -248,8 +253,11 @@ $("stop").onclick=()=>{
 $("back").onclick=()=>{
   const audio=$("audio");
   if(currentTrack && audio.currentTime>3){audio.currentTime=0;return;}
-  if(playbackHistory.length) startTrack(playbackHistory.pop(),false);
-  else if(currentTrack) audio.currentTime=0;
+  if(playbackHistory.length){
+    const previous=playbackHistory.pop();
+    orderedAnchor=previous.anchor;
+    startTrack(previous.track,false,"restore");
+  } else if(currentTrack) audio.currentTime=0;
 };
 $("skip").onclick=()=>advance(false);
 $("shuffle").onclick=()=>setPlaybackMode(!shuffleOn);
