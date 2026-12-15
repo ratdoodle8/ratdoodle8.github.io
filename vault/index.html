@@ -22,6 +22,9 @@
     .queue-add:disabled{opacity:.65;cursor:default}
     .queue-item{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-bottom:1px solid #dce3ee;background:transparent;color:var(--blue);font:13px Arial,sans-serif;padding:8px 3px;cursor:pointer}
     .queue-item:hover,.queue-item:focus-visible{background:#edf2ff}
+    .album-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px}
+    .release-date{font-size:12px;color:var(--muted);font-weight:400}
+    .control.mode[aria-pressed="true"]{background:var(--blue);color:white}
     .autoplay-toggle[aria-pressed="true"]{background:var(--blue);color:white}
     @media(max-width:420px){.songs{margin-left:12px}.song-actions{gap:4px}.queue-add{padding:6px 8px}}
   </style>
@@ -52,7 +55,7 @@
       <button class="control main" id="play" title="Play" aria-label="Play"><span class="symbol">▶</span><small>Play</small></button>
       <button class="control" id="stop" title="Stop song" aria-label="Stop song"><span class="symbol">■</span><small>Stop</small></button>
       <button class="control" id="skip" title="Next song" aria-label="Next song"><span class="symbol">▶|</span><small>Skip</small></button>
-      <button class="control mode" id="shuffle" title="Turn shuffle on" aria-label="Turn shuffle on"><span class="symbol" id="modeSymbol">🔀</span><small id="modeLabel">Shuffle</small></button>
+      <button class="control mode" id="shuffle" title="Switch to shuffle playback" aria-label="Shuffle playback" aria-pressed="false"><span class="symbol" id="modeSymbol">≡</span><small id="modeLabel">Ordered</small></button>
     </div>
     <button class="queue-toggle autoplay-toggle" id="autoplay" aria-pressed="true">Autoplay: On</button>
     <button class="queue-toggle" id="queueToggle" aria-expanded="false">Show queue ▾</button>
@@ -95,7 +98,7 @@ function compareAlbums(a,b,direction){
   if(x === null && y !== null) return 1;
   if(y === null && x !== null) return -1;
   if(x !== null && y !== null && x !== y) return direction * (x-y);
-  return compare(a.title,b.title) || compare(a.artist,b.artist);
+  return direction * (compare(a.title,b.title) || compare(a.artist,b.artist));
 }
 function makeTracks(list){
   const seen = new Set(), result = [];
@@ -119,8 +122,9 @@ function render(){
     '<button class="album-head" data-album="'+i+'" aria-expanded="'+(q?"true":"false")+'">'+
     (a.cover ? '<img class="cover" loading="lazy" data-full="'+esc(a.coverFull)+'" src="'+esc(media(a.cover))+'" alt="'+esc(a.title)+' album cover">' :
       '<span class="cover cover-fallback">♫</span>')+
-    '<span><span class="album-name">'+esc(a.title)+'</span><br><span class="album-meta">'+
-    esc(a.date)+(a.songs.length?' · '+a.songs.length+' song'+(a.songs.length===1?'':'s'):'')+
+    '<span><span class="album-heading"><span class="album-name">'+esc(a.title)+'</span>'+
+    '<span class="release-date">'+(dateValue(a)!==null?'Released '+esc(a.date):'Release date unknown')+'</span></span>'+
+    '<span class="album-meta">'+(a.songs.length?a.songs.length+' song'+(a.songs.length===1?'':'s'):'')+
     '</span></span><span class="chevron">⌄</span></button>'+
     '<div class="songs" '+(q?'':'hidden')+'>'+a.songs.map(s =>
       '<div class="song"><div><div class="song-title">'+esc(s.title)+'</div>'+
@@ -177,10 +181,10 @@ function startTrack(track, remember=true){
   audio.play().catch(()=>setPlayState(false));
   renderQueue();
 }
-function nextLibraryTrack(){
+function nextLibraryTrack(shuffle){
   if(!tracks.length) return null;
   const index=currentTrack ? tracks.findIndex(t=>t.src===currentTrack.src) : -1;
-  if(shuffleOn){
+  if(shuffle){
     const choices=tracks.filter(t=>!currentTrack || t.src!==currentTrack.src);
     return choices.length ? choices[Math.floor(Math.random()*choices.length)] : tracks[0];
   }
@@ -188,7 +192,7 @@ function nextLibraryTrack(){
 }
 function advance(automatic){
   if(queue.length){startTrack(queue[0]);return;}
-  if(!automatic || autoplayOn){startTrack(nextLibraryTrack());return;}
+  if(!automatic || autoplayOn){startTrack(nextLibraryTrack(shuffleOn));return;}
   setPlayState(false);
 }
 function setPlayState(playing){
@@ -199,10 +203,10 @@ function setPlayState(playing){
 }
 function setPlaybackMode(shuffle){
   shuffleOn=shuffle;
-  $("modeSymbol").textContent=shuffle?"≡":"🔀";
-  $("modeLabel").textContent=shuffle?"Ordered":"Shuffle";
-  $("shuffle").title=shuffle?"Switch to ordered playback":"Turn shuffle on";
-  $("shuffle").setAttribute("aria-label",$("shuffle").title);
+  $("modeSymbol").textContent=shuffle?"🔀":"≡";
+  $("modeLabel").textContent=shuffle?"Shuffle":"Ordered";
+  $("shuffle").title=shuffle?"Switch to ordered playback":"Switch to shuffle playback";
+  $("shuffle").setAttribute("aria-label","Shuffle playback");
   $("shuffle").setAttribute("aria-pressed",String(shuffle));
 }
 function setAutoplay(on){
