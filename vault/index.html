@@ -27,6 +27,20 @@
     .control.mode[aria-pressed="true"]{background:var(--blue);color:white}
     .autoplay-toggle[aria-pressed="true"]{background:var(--blue);color:white}
     @media(max-width:420px){.songs{margin-left:12px}.song-actions{gap:4px}.queue-add{padding:6px 8px}}
+
+    .audio-tools{padding:0 12px 9px}
+    .audio-tool-buttons{display:flex;justify-content:center;gap:7px}
+    .audio-tool-button,.eq-reset{border:0;border-radius:18px;background:var(--white);color:var(--blue);font:13px Arial,sans-serif;padding:7px 12px;cursor:pointer}
+    .audio-tool-button[aria-expanded="true"]{background:var(--blue);color:white}
+    .audio-panel{margin-top:8px;padding:10px;border-radius:10px;background:var(--white);color:var(--blue)}
+    .audio-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+    .eq-reset{background:#e5ebff;padding:5px 10px}
+    .eq-bands{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}
+    .eq-band{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;text-align:center}
+    .eq-band input{writing-mode:vertical-lr;direction:rtl;width:24px;height:92px;accent-color:var(--blue);cursor:pointer}
+    .eq-band output,.volume-value{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+    .volume-slider{display:block;width:100%;margin:10px 0 2px;accent-color:var(--blue)}
+    .audio-note{font-size:12px;color:var(--muted);margin:6px 0 0}
   </style>
 </head>
 <body>
@@ -56,6 +70,27 @@
       <button class="control" id="stop" title="Stop song" aria-label="Stop song"><span class="symbol">■</span><small>Stop</small></button>
       <button class="control" id="skip" title="Next song" aria-label="Next song"><span class="symbol">▶|</span><small>Skip</small></button>
       <button class="control mode" id="shuffle" title="Switch to shuffle playback" aria-label="Shuffle playback" aria-pressed="false"><span class="symbol" id="modeSymbol">≡</span><small id="modeLabel">Ordered</small></button>
+    </div>
+    <div class="audio-tools" id="audioTools">
+      <div class="audio-tool-buttons">
+        <button class="audio-tool-button" id="eqToggle" aria-expanded="false" aria-controls="eqPanel">Equalizer</button>
+        <button class="audio-tool-button" id="volumeToggle" aria-expanded="false" aria-controls="volumePanel">Volume</button>
+      </div>
+      <section class="audio-panel" id="eqPanel" aria-label="5-band equalizer" hidden>
+        <div class="audio-panel-heading"><span>5-band equalizer</span><button class="eq-reset" id="eqReset">Reset</button></div>
+        <div class="eq-bands">
+          <label class="eq-band"><span>60 Hz</span><input type="range" min="-12" max="12" step="1" value="0" data-eq-band="0" aria-label="60 Hz equalizer gain"><output id="eqValue0">0 dB</output></label>
+          <label class="eq-band"><span>250 Hz</span><input type="range" min="-12" max="12" step="1" value="0" data-eq-band="1" aria-label="250 Hz equalizer gain"><output id="eqValue1">0 dB</output></label>
+          <label class="eq-band"><span>1 kHz</span><input type="range" min="-12" max="12" step="1" value="0" data-eq-band="2" aria-label="1 kHz equalizer gain"><output id="eqValue2">0 dB</output></label>
+          <label class="eq-band"><span>4 kHz</span><input type="range" min="-12" max="12" step="1" value="0" data-eq-band="3" aria-label="4 kHz equalizer gain"><output id="eqValue3">0 dB</output></label>
+          <label class="eq-band"><span>12 kHz</span><input type="range" min="-12" max="12" step="1" value="0" data-eq-band="4" aria-label="12 kHz equalizer gain"><output id="eqValue4">0 dB</output></label>
+        </div>
+        <p class="audio-note" id="eqNotice" hidden>Equalizer unavailable in this browser.</p>
+      </section>
+      <section class="audio-panel" id="volumePanel" aria-label="Volume controls" hidden>
+        <label class="audio-panel-heading" for="volumeSlider"><span>Volume</span><output class="volume-value" id="volumeValue">100%</output></label>
+        <input class="volume-slider" id="volumeSlider" type="range" min="0" max="100" value="100" step="1">
+      </section>
     </div>
     <button class="queue-toggle autoplay-toggle" id="autoplay" aria-pressed="true">Autoplay: On</button>
     <button class="queue-toggle" id="queueToggle" aria-expanded="false">Show queue ▾</button>
@@ -169,6 +204,104 @@ function enqueue(track){
   if(!queue.some(t=>t.src===track.src)) queue.push(track);
   renderQueue();
 }
+// Five-band equalizer and master volume.
+const eqSpecs = [
+  {frequency:60, type:"lowshelf"}, {frequency:250, type:"peaking"},
+  {frequency:1000, type:"peaking"}, {frequency:4000, type:"peaking"},
+  {frequency:12000, type:"highshelf"}
+];
+let eqGains = [0,0,0,0,0], volumeLevel = 1, audioGraph = null, graphUnavailable = false;
+const eqInputs = Array.from(document.querySelectorAll("[data-eq-band]"));
+
+function ensureAudioGraph(){
+  if(audioGraph || graphUnavailable) return audioGraph;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if(!AudioContextClass){disableEqualizer();return null;}
+  let context, source;
+  try{
+    context = new AudioContextClass();
+    const filters = eqSpecs.map((spec,i)=>{
+      const filter=context.createBiquadFilter();
+      filter.type=spec.type;
+      filter.frequency.value=Math.min(spec.frequency,context.sampleRate/2);
+      if(spec.type==="peaking") filter.Q.value=1;
+      filter.gain.value=eqGains[i];
+      return filter;
+    });
+    const master=context.createGain();
+    master.gain.value=volumeLevel;
+    filters.forEach((filter,i)=>filter.connect(filters[i+1] || master));
+    master.connect(context.destination);
+    const audio=$("audio");
+    audio.volume=1;
+    source=context.createMediaElementSource(audio);
+    source.connect(filters[0]);
+    audioGraph={context,source,filters,master};
+  }catch(error){
+    // Preserve a direct audio route if the media source was already created.
+    if(source && context){
+      try{source.connect(context.destination);}catch{}
+      audioGraph={context,source,filters:[],master:null};
+    }else if(context){context.close().catch(()=>{});}
+    disableEqualizer();
+  }
+  return audioGraph;
+}
+function disableEqualizer(){
+  graphUnavailable=true;
+  eqInputs.forEach(input=>{input.disabled=true;});
+  $("eqReset").disabled=true;
+  $("eqNotice").hidden=false;
+}
+function updateEqualizer(){
+  eqInputs.forEach((input,i)=>{
+    const value=Number(input.value);
+    eqGains[i]=value;
+    $("eqValue"+i).textContent=(value>0?"+":"")+value+" dB";
+    if(audioGraph && audioGraph.filters[i]){
+      const time=audioGraph.context.currentTime;
+      audioGraph.filters[i].gain.setTargetAtTime(value,time,0.015);
+    }
+  });
+}
+function updateVolume(){
+  volumeLevel=Number($("volumeSlider").value)/100;
+  $("volumeValue").textContent=Math.round(volumeLevel*100)+"%";
+  if(audioGraph && audioGraph.master){
+    audioGraph.master.gain.setTargetAtTime(volumeLevel,audioGraph.context.currentTime,0.015);
+  }else{
+    $("audio").volume=volumeLevel;
+  }
+}
+function playAudio(){
+  const graph=ensureAudioGraph();
+  if(graph && graph.context.state==="suspended") graph.context.resume().catch(()=>setPlayState(false));
+  $("audio").play().catch(()=>setPlayState(false));
+}
+function setAudioPanel(panel){
+  for(const [id,toggle] of [["eqPanel","eqToggle"],["volumePanel","volumeToggle"]]){
+    const open=id===panel;
+    $(id).hidden=!open;
+    $(toggle).setAttribute("aria-expanded",String(open));
+  }
+}
+$("eqToggle").onclick=()=>setAudioPanel($("eqPanel").hidden?"eqPanel":null);
+$("volumeToggle").onclick=()=>setAudioPanel($("volumePanel").hidden?"volumePanel":null);
+eqInputs.forEach(input=>input.addEventListener("input",updateEqualizer));
+$("eqReset").onclick=()=>{
+  eqInputs.forEach(input=>{input.value=0;});
+  updateEqualizer();
+};
+$("volumeSlider").addEventListener("input",updateVolume);
+document.addEventListener("click",event=>{
+  if(!event.target.closest("#audioTools")) setAudioPanel(null);
+});
+document.addEventListener("keydown",event=>{
+  if(event.key!=="Escape") return;
+  const open=$("eqPanel").hidden ? ($("volumePanel").hidden?null:"volumeToggle") : "eqToggle";
+  if(open){setAudioPanel(null);$(open).focus();}
+});
+
 function startTrack(track, remember=true, source="direct"){
   if(!track) return;
   if(remember && currentTrack && currentTrack.src!==track.src)
@@ -183,7 +316,7 @@ function startTrack(track, remember=true, source="direct"){
   $("nowTitle").textContent=track.title;
   $("nowArtist").textContent=track.artist+" · "+track.album;
   $("seek").value=0; $("elapsed").textContent="0:00"; $("duration").textContent="0:00";
-  audio.play().catch(()=>setPlayState(false));
+  playAudio();
   renderQueue();
 }
 function nextLibraryTrack(shuffle){
@@ -243,7 +376,7 @@ $("queueList").addEventListener("click",e=>{
 $("play").onclick=()=>{
   const audio=$("audio");
   if(!currentTrack){advance(false);return;}
-  if(audio.paused) audio.play().catch(()=>setPlayState(false)); else audio.pause();
+  if(audio.paused) playAudio(); else audio.pause();
 };
 $("stop").onclick=()=>{
   const audio=$("audio"); audio.pause();
