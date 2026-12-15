@@ -55,15 +55,14 @@
     #viewSymbol{font-size:19px;line-height:1}
     .view-toggle svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .grid-artist{display:none}
-    body.grid-mode main{width:min(100%,1060px)}
     .album-grid>.empty{grid-column:1 / -1}
-    .album-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 14px;align-items:start}
+    .album-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 8px;align-items:start}
     .album-grid .artist,.album-grid .album{margin:0;min-width:0}
     .album-grid .artist h2{display:none}
     .album-grid .album-head{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0}
     .album-grid .cover{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;cursor:pointer}
-    .album-grid .grid-artist{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-    .album-grid .album-name{display:block;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+    .album-grid .grid-artist{display:block;font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+    .album-grid .album-name{display:block;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
     .album-grid .release-date,.album-grid .album-meta,.album-grid .chevron{display:none}
     .album-grid .artist.is-expanded{grid-column:1 / -1}
     .album-grid .is-expanded .album-head{display:grid;grid-template-columns:76px minmax(0,1fr) 24px;align-items:center;gap:10px}
