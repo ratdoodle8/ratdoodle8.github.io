@@ -28,6 +28,13 @@
     .autoplay-toggle[aria-pressed="true"]{background:var(--blue);color:white}
     @media(max-width:420px){.songs{margin-left:12px}.song-actions{gap:4px}.queue-add{padding:6px 8px}}
 
+    .artist-filters{border:0;padding:0;margin:0 0 18px;min-width:0}
+    .artist-filters legend{font-size:13px;font-weight:700;padding:0;margin-bottom:5px}
+    .artist-options{display:flex;flex-wrap:wrap;gap:6px 12px}
+    .artist-option{display:inline-flex;align-items:center;gap:5px;font-size:14px;cursor:pointer}
+    .artist-option input{appearance:auto;display:inline-block;width:18px;height:18px;margin:0;accent-color:var(--blue);cursor:pointer}
+    .artist-filters legend{font-size:16px;font-weight:700}
+    .artist-filter-message{font-size:13px;color:var(--muted)}
     .audio-tools{padding:0 12px 9px}
     .audio-tool-buttons{display:flex;justify-content:center;gap:7px}
     .audio-tool-button,.eq-reset{border:0;border-radius:18px;background:var(--white);color:var(--blue);font:13px Arial,sans-serif;padding:7px 12px;cursor:pointer}
@@ -41,6 +48,43 @@
     .eq-band output,.volume-value{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
     .volume-slider{display:block;width:100%;margin:10px 0 2px;accent-color:var(--blue)}
     .audio-note{font-size:12px;color:var(--muted);margin:6px 0 0}
+
+    .tools{grid-template-columns:minmax(0,1fr) auto auto}
+    .tools .view-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:66px;min-height:36px;padding:7px 9px;border:1px solid var(--blue);border-radius:20px;background:var(--white);color:var(--blue);font:700 13px Arial,sans-serif;cursor:pointer}
+    .tools .view-toggle[aria-pressed="true"]{background:var(--blue);color:white}
+    #viewSymbol{font-size:19px;line-height:1}
+    .view-toggle svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .grid-artist{display:none}
+    body.grid-mode main{width:min(100%,1060px)}
+    .album-grid>.empty{grid-column:1 / -1}
+    .album-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 14px;align-items:start}
+    .album-grid .artist,.album-grid .album{margin:0;min-width:0}
+    .album-grid .artist h2{display:none}
+    .album-grid .album-head{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0}
+    .album-grid .cover{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;cursor:pointer}
+    .album-grid .grid-artist{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+    .album-grid .album-name{display:block;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+    .album-grid .release-date,.album-grid .album-meta,.album-grid .chevron{display:none}
+    .album-grid .artist.is-expanded{grid-column:1 / -1}
+    .album-grid .is-expanded .album-head{display:grid;grid-template-columns:76px minmax(0,1fr) 24px;align-items:center;gap:10px}
+    .album-grid .is-expanded .cover{width:76px;height:76px}
+    .album-grid .is-expanded .release-date,.album-grid .is-expanded .album-meta,.album-grid .is-expanded .chevron{display:block}
+    .album-grid .is-expanded .songs{margin:8px 0 0 12px}
+    .grid-cover-view{display:none;border:0;border-radius:16px;background:var(--white);color:var(--blue);padding:5px 10px;cursor:pointer;font:13px Arial,sans-serif;margin:4px 0}
+    .album-grid .grid-cover-view{display:inline-block}
+    @media(max-width:620px){
+      .tools{grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+      .tools select{font-size:12px;padding:7px 8px;max-width:125px}
+      .album-grid{gap:14px 6px}
+      .album-grid .grid-artist{font-size:10px}
+      .album-grid .album-name{font-size:11px}
+    }
+    @media(max-width:380px){
+      .tools{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"search view" "sort sort"}
+      .tools .search-label{grid-area:search}
+      .tools .sort-label{grid-area:sort}
+      .tools .view-toggle{grid-area:view}
+    }
   </style>
 </head>
 <body>
@@ -50,8 +94,18 @@
   <p class="intro">music, albums, and collections by Ratdoodle</p>
   <div class="tools">
     <label class="search-label">Search<input id="search" type="search" placeholder="Search songs and albums…" autocomplete="off" aria-label="Search songs and albums"></label>
-    <label><select id="sort" aria-label="Sort albums"><option value="oldest">Oldest to newest</option><option value="newest">Newest to oldest</option></select></label>
+    <label class="sort-label"><select id="sort" aria-label="Sort albums"><option value="oldest">Oldest to newest</option><option value="newest">Newest to oldest</option></select></label>
+    <button class="view-toggle" id="viewToggle" type="button" aria-label="Switch to grid view" title="Switch to grid view" aria-pressed="false">
+      <span id="viewSymbol" aria-hidden="true">▦</span><span id="viewLabel">Grid</span>
+    </button>
   </div>
+  <fieldset class="artist-filters" id="artistFilters">
+    <legend>Artists</legend>
+    <div class="artist-options" id="artistOptions">
+      <label class="artist-option"><input type="checkbox" checked disabled> <span>Ratdoodle</span></label>
+      <span class="artist-filter-message">Loading artists…</span>
+    </div>
+  </fieldset>
   <div id="status" class="notice" hidden></div>
   <div id="library" aria-live="polite"><div class="empty">Loading the vault…</div></div>
 </main>
@@ -115,6 +169,42 @@ const dateValue = a => {
 };
 let albums = [], tracks = [], queue = [], playbackHistory = [], currentTrack = null, orderedAnchor = null;
 let shuffleOn = false, autoplayOn = true;
+const excludedArtists = new Set();
+const expandedAlbums = new Set();
+let gridView = false;
+const albumKey = a => JSON.stringify([a.artist,a.title,a.cover || ""]);
+function setViewMode(grid){
+  gridView=grid;
+  document.body.classList.toggle("grid-mode",grid);
+  $("library").classList.toggle("album-grid",grid);
+  $("viewSymbol").textContent=grid?"☰":"▦";
+  $("viewLabel").textContent=grid?"List":"Grid";
+  $("viewToggle").setAttribute("aria-pressed",String(grid));
+  $("viewToggle").setAttribute("aria-label",grid?"Switch to list view":"Switch to grid view");
+  $("viewToggle").title=grid?"Switch to list view":"Switch to grid view";
+  render();
+}
+$("viewToggle").addEventListener("click",()=>setViewMode(!gridView));
+
+function renderArtistFilters(message="No artists found in the catalog."){
+  const artists = [...new Set(albums.map(a=>a.artist).filter(Boolean))].sort(compare);
+  $("artistFilters").hidden=false;
+  $("artistOptions").innerHTML=artists.length ? artists.map(artist=>
+    '<label class="artist-option"><input type="checkbox" data-artist-filter value="'+esc(artist)+'" '+
+    (excludedArtists.has(artist)?"":"checked")+'><span>'+esc(artist)+'</span></label>'
+  ).join("") : '<span class="artist-filter-message">'+esc(message)+'</span>';
+}
+function eligibleTracks(){
+  return tracks.filter(t=>!excludedArtists.has(t.artist));
+}
+$("artistOptions").addEventListener("change",event=>{
+  const input=event.target;
+  if(!input.matches("[data-artist-filter]")) return;
+  if(input.checked) excludedArtists.delete(input.value);
+  else excludedArtists.add(input.value);
+  render();
+  if(!eligibleTracks().length) setAutoplay(false);
+});
 
 function albumWithCover(album){
   const dated = String(album.title || "").match(/^(\d{4}-\d{2}-\d{2}) - (.+)$/);
@@ -149,29 +239,37 @@ function makeTracks(list){
 function render(){
   const q = $("search").value.trim().toLowerCase();
   const direction = $("sort").value === "newest" ? -1 : 1;
-  const filtered = albums.map(a => ({...a, songs:a.songs.filter(s =>
+  const filtered = albums.filter(a=>!excludedArtists.has(a.artist)).map(a => ({...a, songs:a.songs.filter(s =>
     !q || s.title.toLowerCase().includes(q) || a.title.toLowerCase().includes(q))}))
     .filter(a => !q || a.title.toLowerCase().includes(q) || a.songs.length)
     .sort((a,b) => compareAlbums(a,b,direction));
   if(!filtered.length){$("library").innerHTML='<div class="empty">No matching albums or songs.</div>';return;}
-  $("library").innerHTML = filtered.map((a,i) => '<section class="artist"><h2>'+esc(a.artist)+'</h2><article class="album">'+
-    '<button class="album-head" data-album="'+i+'" aria-expanded="'+(q?"true":"false")+'">'+
+  $("library").innerHTML = filtered.map((a,i) => {
+    const key=albumKey(a), open=expandedAlbums.has(key) || (!gridView && !!q);
+    return '<section class="artist'+(open?' is-expanded':'')+'"><h2>'+esc(a.artist)+'</h2><article class="album">'+
+    '<button class="album-head" data-album="'+i+'" data-album-key="'+esc(key)+'" aria-expanded="'+String(open)+'">'+
     (a.cover ? '<img class="cover" loading="lazy" data-full="'+esc(a.coverFull)+'" src="'+esc(media(a.cover))+'" alt="'+esc(a.title)+' album cover">' :
       '<span class="cover cover-fallback">♫</span>')+
-    '<span><span class="album-heading"><span class="album-name">'+esc(a.title)+'</span>'+
+    '<span><span class="grid-artist">'+esc(a.artist)+'</span><span class="album-heading"><span class="album-name">'+esc(a.title)+'</span>'+
     '<span class="release-date">'+(dateValue(a)!==null?'Released '+esc(a.date):'Release date unknown')+'</span></span>'+
     '<span class="album-meta">'+(a.songs.length?a.songs.length+' song'+(a.songs.length===1?'':'s'):'')+
     '</span></span><span class="chevron">⌄</span></button>'+
-    '<div class="songs" '+(q?'':'hidden')+'>'+a.songs.map(s =>
+    '<div class="songs" '+(open?'':'hidden')+'>'+
+    (a.cover?'<button class="grid-cover-view" data-view-cover="'+esc(a.coverFull)+'" data-cover-title="'+esc(a.title)+'">View full cover</button>':'')+
+    a.songs.map(s =>
       '<div class="song"><div><div class="song-title">'+esc(s.title)+'</div>'+
       (s.date?'<div class="song-date">'+esc(s.date)+'</div>':'')+'</div>'+
       '<div class="song-actions"><button class="queue-add" data-play="'+esc(s.src)+'" aria-label="Play '+esc(s.title)+'">Play</button>'+
       '<button class="queue-add" data-queue-add="'+esc(s.src)+'" aria-label="Queue '+esc(s.title)+'">Queue</button></div></div>'
-    ).join('')+'</div></article></section>').join('');
+    ).join('')+'</div></article></section>';
+  }).join('');
   document.querySelectorAll(".album-head").forEach(b => b.addEventListener("click", e => {
-    if(e.target.closest("img.cover")) return;
+    if(!gridView && e.target.closest("img.cover")) return;
     const body=b.nextElementSibling; body.hidden=!body.hidden;
-    b.setAttribute("aria-expanded",String(!body.hidden));
+    const open=!body.hidden, key=b.dataset.albumKey;
+    if(open) expandedAlbums.add(key); else expandedAlbums.delete(key);
+    b.closest(".artist").classList.toggle("is-expanded",open);
+    b.setAttribute("aria-expanded",String(open));
   }));
   document.querySelectorAll("img.cover").forEach(img => {
     img.addEventListener("error", () => {
@@ -179,13 +277,13 @@ function render(){
       fallback.textContent="♫"; img.replaceWith(fallback);
     }, {once:true});
     img.addEventListener("click", e => {
+      if(gridView) return;
       e.stopPropagation();
-      const full=$("lightbox").querySelector("img"), fallback=$("coverFallback");
-      fallback.hidden=true; full.hidden=false;
-      full.onerror=()=>{full.hidden=true;fallback.hidden=false;};
-      full.src=media(img.dataset.full); full.alt=img.alt; $("lightbox").hidden=false;
+      showCover(img.dataset.full,img.alt);
     });
   });
+  document.querySelectorAll("[data-view-cover]").forEach(b=>b.addEventListener("click",()=>
+    showCover(b.dataset.viewCover,b.dataset.coverTitle+" album cover")));
   document.querySelectorAll("[data-play]").forEach(b => b.addEventListener("click", () => {
     const track=tracks.find(t=>t.src===b.dataset.play); if(track) startTrack(track);
   }));
@@ -193,6 +291,12 @@ function render(){
     const track=tracks.find(t=>t.src===b.dataset.queueAdd); if(track) enqueue(track);
   }));
   syncQueueButtons();
+}
+function showCover(path,alt){
+  const full=$("lightbox").querySelector("img"), fallback=$("coverFallback");
+  fallback.hidden=true; full.hidden=false;
+  full.onerror=()=>{full.hidden=true;fallback.hidden=false;};
+  full.src=media(path); full.alt=alt; $("lightbox").hidden=false;
 }
 function syncQueueButtons(){
   document.querySelectorAll("[data-queue-add]").forEach(b => {
@@ -320,18 +424,29 @@ function startTrack(track, remember=true, source="direct"){
   renderQueue();
 }
 function nextLibraryTrack(shuffle){
-  if(!tracks.length) return null;
-  const index=orderedAnchor ? tracks.findIndex(t=>t.src===orderedAnchor.src) : -1;
+  const eligible=eligibleTracks();
+  if(!eligible.length) return null;
   if(shuffle){
-    const choices=tracks.filter(t=>!currentTrack || t.src!==currentTrack.src);
-    return choices.length ? choices[Math.floor(Math.random()*choices.length)] : tracks[0];
+    const choices=eligible.filter(t=>!currentTrack || t.src!==currentTrack.src);
+    return choices.length ? choices[Math.floor(Math.random()*choices.length)] : eligible[0];
   }
-  return tracks[(index+1)%tracks.length];
+  // Scan the full ordered list from the saved position, skipping excluded artists.
+  const index=orderedAnchor ? tracks.findIndex(t=>t.src===orderedAnchor.src) : -1;
+  for(let step=1;step<=tracks.length;step++){
+    const candidate=tracks[(index+step)%tracks.length];
+    if(!excludedArtists.has(candidate.artist)) return candidate;
+  }
+  return null;
 }
 function advance(automatic){
+  // Explicitly queued tracks remain playable even if their artist is hidden.
   if(queue.length){startTrack(queue[0],true,"queue");return;}
-  if(!automatic || autoplayOn){startTrack(nextLibraryTrack(shuffleOn),true,"library");return;}
-  setPlayState(false);
+  if(!automatic || autoplayOn){
+    const next=nextLibraryTrack(shuffleOn);
+    if(next){startTrack(next,true,"library");return;}
+    setAutoplay(false);
+  }
+  if(automatic) setPlayState(false);
 }
 function setPlayState(playing){
   $("play").querySelector(".symbol").textContent=playing?"Ⅱ":"▶";
@@ -409,9 +524,15 @@ async function loadCatalog(){
   try{
     const r=await fetch(CATALOG_URL,{cache:"no-cache"}); if(!r.ok) throw new Error();
     const data=await r.json(); albums=(Array.isArray(data)?data:(data.albums||[])).map(albumWithCover);
-    tracks=makeTracks(albums); $("status").hidden=true; render();
+    tracks=makeTracks(albums);
+    excludedArtists.clear();
+    for(const artist of new Set(albums.map(a=>a.artist))){
+      if(artist!=="Ratdoodle") excludedArtists.add(artist);
+    }
+    $("status").hidden=true; renderArtistFilters(); render();
+    if(!eligibleTracks().length) setAutoplay(false);
   }catch{
-    albums=[]; tracks=[];
+    albums=[]; tracks=[]; renderArtistFilters("Artists could not load. Check the vault catalog."); setAutoplay(false);
     $("library").innerHTML='<div class="empty">The vault catalog could not be loaded.</div>';
     $("status").textContent="Check /shared/musicvault/catalog.json."; $("status").hidden=false;
   }
