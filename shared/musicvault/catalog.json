@@ -1,5 +1,7 @@
 ---
 layout: null
+# Add optional release dates using "Artist/Album" keys.
+release_dates: {}
 permalink: /shared/musicvault/catalog.json
 ---
 {%- assign first_album = true -%}
@@ -12,7 +14,9 @@ permalink: /shared/musicvault/catalog.json
         {%- if parts.size == 3 and parts[2] == "ac.png" -%}
           {%- unless first_album -%},{%- endunless -%}
           {%- assign first_album = false -%}
+          {%- assign album_key = parts[0] | append: "/" | append: parts[1] -%}
           {
+            "date": {{ page.release_dates[album_key] | default: "" | jsonify }},
             "artist": {{ parts[0] | jsonify }},
             "title": {{ parts[1] | jsonify }},
             "cover": {{ folder_path | jsonify }},

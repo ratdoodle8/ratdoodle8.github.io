@@ -18,6 +18,12 @@
     .player{position:fixed;z-index:20;right:14px;bottom:14px;width:min(330px,calc(100vw - 24px));overflow:hidden;border-radius:14px;background:var(--page);border:1px solid #95a8b1;box-shadow:0 5px 18px #23344433;color:var(--blue)}.player-top{display:flex;justify-content:space-between;align-items:center;padding:9px 10px 0}.player-label{font-size:13px;font-weight:700}.minimize{font:12px Arial,sans-serif}.radio{display:block;width:100%;height:72px;object-fit:contain;margin:2px auto 0}.now-playing{text-align:center;padding:0 12px}.now-title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.now-artist{font-size:12px;color:var(--muted)}.seek{display:block;width:calc(100% - 24px);margin:9px 12px 2px;accent-color:var(--blue)}.time-row{display:flex;justify-content:space-between;margin:0 12px;color:var(--muted);font-size:11px}.controls{display:flex;justify-content:center;gap:5px;padding:9px 8px}.control,.minimize,.queue-toggle,.player-launch{border:0;border-radius:20px;background:var(--white);color:var(--blue);cursor:pointer}.control{width:49px;height:45px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:14px Arial,sans-serif;border-radius:11px}.control .symbol{font-size:17px;line-height:18px}.control small{font-size:9px;line-height:10px}.control:hover,.control:focus-visible{outline:2px solid var(--blue);outline-offset:1px}.control.main{background:var(--blue);color:#fff;font-weight:700}.control.mode{width:68px}.queue-toggle{display:block;margin:0 auto 10px;padding:7px 14px;font:13px Arial,sans-serif}.queue-list{max-height:135px;overflow:auto;margin:0 12px 11px;padding:6px 10px;border-radius:8px;background:#fff}.queue-item{padding:5px 0;color:var(--blue);font-size:12px}.queue-item.current{font-weight:700}.queue-empty{padding:5px 0;color:var(--muted);font-size:12px}.player.collapsed{width:auto;overflow:visible;border:0;background:transparent;box-shadow:none}.player.collapsed .player-content{display:none}.player-launch{display:none;width:52px;height:52px;border:1px solid #95a8b1;box-shadow:0 4px 14px #23344433;font-size:22px}.player.collapsed .player-launch{display:block}.player.collapsed .minimize{display:none}
     .lightbox{position:fixed;inset:0;z-index:50;background:#000b;display:grid;place-items:center;padding:20px}.lightbox[hidden]{display:none!important}.lightbox img{max-width:min(92vw,850px);max-height:86vh;object-fit:contain;border-radius:7px}.lightbox button{position:absolute;right:18px;top:14px}.cover-fallback-large{padding:35px 42px;border-radius:10px;background:var(--page);color:var(--blue);font-size:18px;text-align:center}
     @media(max-width:620px){body{padding:20px 14px 90px}.tools{grid-template-columns:1fr;gap:8px}.tools select{width:auto;max-width:100%}.player{right:10px;bottom:10px}.player:not(.collapsed){width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto}.radio{height:64px}}
+    .song-actions{display:flex;gap:5px;align-items:center}
+    .queue-add:disabled{opacity:.65;cursor:default}
+    .queue-item{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-bottom:1px solid #dce3ee;background:transparent;color:var(--blue);font:13px Arial,sans-serif;padding:8px 3px;cursor:pointer}
+    .queue-item:hover,.queue-item:focus-visible{background:#edf2ff}
+    .autoplay-toggle[aria-pressed="true"]{background:var(--blue);color:white}
+    @media(max-width:420px){.songs{margin-left:12px}.song-actions{gap:4px}.queue-add{padding:6px 8px}}
   </style>
 </head>
 <body>
@@ -48,6 +54,7 @@
       <button class="control" id="skip" title="Next song" aria-label="Next song"><span class="symbol">▶|</span><small>Skip</small></button>
       <button class="control mode" id="shuffle" title="Turn shuffle on" aria-label="Turn shuffle on"><span class="symbol" id="modeSymbol">🔀</span><small id="modeLabel">Shuffle</small></button>
     </div>
+    <button class="queue-toggle autoplay-toggle" id="autoplay" aria-pressed="true">Autoplay: On</button>
     <button class="queue-toggle" id="queueToggle" aria-expanded="false">Show queue ▾</button>
     <div class="queue-list" id="queueList" hidden></div>
     <audio id="audio" preload="none"></audio>
@@ -56,61 +63,215 @@
 <div id="lightbox" class="lightbox" hidden><button class="pill" id="closeLightbox">Close</button><img alt="Full-size album cover"><div id="coverFallback" class="cover-fallback-large" hidden>Album cover unavailable</div></div>
 
 <script>
-// Catalog shape: [{artist,title,date,songs:[{title,date,src:"Artist/Album/song.mp3"}]}]
-// Place ac.png beside the songs in each album folder.
+// Catalog: [{artist, title, date, cover, songs:[{title, src}]}]
 const CATALOG_URL = "/shared/musicvault/catalog.json";
 const MUSIC_ROOT = "/shared/musicvault/";
-let albums = [], queue = [], currentIndex = -1, shuffleOn = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const media = path => MUSIC_ROOT + String(path||"").replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
-const dateValue = a => Date.parse(a.date || "") || 0;
+const media = path => MUSIC_ROOT + String(path || "").replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
+const compare = (a, b) => String(a || "").localeCompare(String(b || ""), undefined, {sensitivity:"base", numeric:true});
+const releaseDate = a => a.date || a.releaseDate || "";
+const dateValue = a => {
+  const value = Date.parse(releaseDate(a));
+  return Number.isFinite(value) ? value : null;
+};
+let albums = [], tracks = [], queue = [], playbackHistory = [], currentTrack = null;
+let shuffleOn = false, autoplayOn = true;
+
 function albumWithCover(album){
-  // Optional ISO date prefix in the album folder, for chronological sorting.
   const dated = String(album.title || "").match(/^(\d{4}-\d{2}-\d{2}) - (.+)$/);
-  if(dated && !Number.isNaN(Date.parse(dated[1]))) album = {...album, date: dated[1], title: dated[2]};
-  const song = (album.songs || []).find(s => typeof s.src === "string" && s.src.includes("/"));
+  if(dated && Number.isFinite(Date.parse(dated[1]))) album = {...album, date:releaseDate(album) || dated[1], title:dated[2]};
+  const songs = (album.songs || []).filter(s => typeof s.src === "string" && s.src)
+    .map(s => ({...s, title: s.title || s.src.split("/").pop().replace(/\.[^.]+$/, "")}))
+    .sort((a,b) => compare(a.title,b.title) || compare(a.src,b.src));
+  const song = songs.find(s => s.src.includes("/"));
   const folder = song ? song.src.slice(0, song.src.lastIndexOf("/") + 1) : "";
-  const cover = folder ? folder + "ac.png" : (album.cover || "");
-  return {...album, cover, coverFull: folder ? cover : (album.coverFull || cover)};
+  const cover = album.cover || (folder ? folder + "ac.png" : "");
+  return {...album, artist:album.artist || "Unknown artist", title:album.title || "Untitled album",
+    date:releaseDate(album), songs, cover, coverFull:album.coverFull || cover};
+}
+function compareAlbums(a,b,direction){
+  const x = dateValue(a), y = dateValue(b);
+  if(x === null && y !== null) return 1;
+  if(y === null && x !== null) return -1;
+  if(x !== null && y !== null && x !== y) return direction * (x-y);
+  return compare(a.title,b.title) || compare(a.artist,b.artist);
+}
+function makeTracks(list){
+  const seen = new Set(), result = [];
+  for(const album of list) for(const song of album.songs){
+    if(seen.has(song.src)) continue;
+    seen.add(song.src);
+    result.push({...song, artist:album.artist, album:album.title});
+  }
+  return result.sort((a,b) => compare(a.title,b.title) || compare(a.artist,b.artist) ||
+    compare(a.album,b.album) || compare(a.src,b.src));
 }
 function render(){
-  const q = $("search").value.trim().toLowerCase(), direction = $("sort").value === "newest" ? -1 : 1;
-  const dated = albums.length > 0 && albums.every(a => dateValue(a));
-  $("sort").options[0].textContent = dated ? "Oldest to newest" : "A to Z";
-  $("sort").options[1].textContent = dated ? "Newest to oldest" : "Z to A";
-  const filtered = albums.map(a=>({...a,songs:(a.songs||[]).filter(s=>!q||s.title.toLowerCase().includes(q)||a.title.toLowerCase().includes(q))}))
-    .filter(a=>(!q||a.title.toLowerCase().includes(q)||a.songs.length)).sort((a,b)=>direction*(dated ? dateValue(a)-dateValue(b) : a.title.localeCompare(b.title) || a.artist.localeCompare(b.artist)));
+  const q = $("search").value.trim().toLowerCase();
+  const direction = $("sort").value === "newest" ? -1 : 1;
+  const filtered = albums.map(a => ({...a, songs:a.songs.filter(s =>
+    !q || s.title.toLowerCase().includes(q) || a.title.toLowerCase().includes(q))}))
+    .filter(a => !q || a.title.toLowerCase().includes(q) || a.songs.length)
+    .sort((a,b) => compareAlbums(a,b,direction));
   if(!filtered.length){$("library").innerHTML='<div class="empty">No matching albums or songs.</div>';return;}
-  $("library").innerHTML=filtered.map((a,i)=>`<section class="artist"><h2>${esc(a.artist)}</h2><article class="album">
-    <button class="album-head" data-album="${i}" aria-expanded="${q?"true":"false"}">
-      ${a.cover?`<img class="cover" loading="lazy" data-cover="${esc(a.cover)}" data-full="${esc(a.coverFull||a.cover)}" src="${media(a.cover,"thumb")}" alt="${esc(a.title)} album cover">`:`<span class="cover cover-fallback">♫</span>`}
-      <span><span class="album-name">${esc(a.title)}</span><br><span class="album-meta">${a.date?esc(a.date):""}${a.songs.length?` · ${a.songs.length} song${a.songs.length===1?"":"s"}`:""}</span></span><span class="chevron">${q?"⌄":"⌄"}</span>
-    </button><div class="songs" ${q?"":"hidden"}>${a.songs.map((s,j)=>`<div class="song"><div><div class="song-title">${esc(s.title)}</div><div class="song-date">${s.date?esc(s.date):""}</div></div><button class="queue-add" data-play="${esc(s.src)}" aria-label="Play and queue ${esc(s.title)}">Play + queue</button></div>`).join("")}</div>
-  </article></section>`).join("");
-  document.querySelectorAll(".album-head").forEach(b=>b.addEventListener("click",e=>{if(e.target.closest(".cover"))return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute("aria-expanded",String(!body.hidden));}));
-  document.querySelectorAll("img.cover").forEach(img=>img.addEventListener("error",()=>{const fallback=document.createElement("span");fallback.className="cover cover-fallback";fallback.textContent="♫";img.replaceWith(fallback);},{once:true}));
-  document.querySelectorAll("img.cover").forEach(img=>img.addEventListener("click",e=>{e.stopPropagation();const full=$("lightbox").querySelector("img");const fallback=$("coverFallback");fallback.hidden=true;full.hidden=false;full.onerror=()=>{full.hidden=true;fallback.hidden=false;};full.src=media(img.dataset.full,"full");full.alt=img.alt;$("lightbox").hidden=false;}));
-  document.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>{const album=albums.find(a=>(a.songs||[]).some(s=>s.src===b.dataset.play));if(album)addQueue(album.songs.find(s=>s.src===b.dataset.play),album);}));
+  $("library").innerHTML = filtered.map((a,i) => '<section class="artist"><h2>'+esc(a.artist)+'</h2><article class="album">'+
+    '<button class="album-head" data-album="'+i+'" aria-expanded="'+(q?"true":"false")+'">'+
+    (a.cover ? '<img class="cover" loading="lazy" data-full="'+esc(a.coverFull)+'" src="'+esc(media(a.cover))+'" alt="'+esc(a.title)+' album cover">' :
+      '<span class="cover cover-fallback">♫</span>')+
+    '<span><span class="album-name">'+esc(a.title)+'</span><br><span class="album-meta">'+
+    esc(a.date)+(a.songs.length?' · '+a.songs.length+' song'+(a.songs.length===1?'':'s'):'')+
+    '</span></span><span class="chevron">⌄</span></button>'+
+    '<div class="songs" '+(q?'':'hidden')+'>'+a.songs.map(s =>
+      '<div class="song"><div><div class="song-title">'+esc(s.title)+'</div>'+
+      (s.date?'<div class="song-date">'+esc(s.date)+'</div>':'')+'</div>'+
+      '<div class="song-actions"><button class="queue-add" data-play="'+esc(s.src)+'" aria-label="Play '+esc(s.title)+'">Play</button>'+
+      '<button class="queue-add" data-queue-add="'+esc(s.src)+'" aria-label="Queue '+esc(s.title)+'">Queue</button></div></div>'
+    ).join('')+'</div></article></section>').join('');
+  document.querySelectorAll(".album-head").forEach(b => b.addEventListener("click", e => {
+    if(e.target.closest("img.cover")) return;
+    const body=b.nextElementSibling; body.hidden=!body.hidden;
+    b.setAttribute("aria-expanded",String(!body.hidden));
+  }));
+  document.querySelectorAll("img.cover").forEach(img => {
+    img.addEventListener("error", () => {
+      const fallback=document.createElement("span"); fallback.className="cover cover-fallback";
+      fallback.textContent="♫"; img.replaceWith(fallback);
+    }, {once:true});
+    img.addEventListener("click", e => {
+      e.stopPropagation();
+      const full=$("lightbox").querySelector("img"), fallback=$("coverFallback");
+      fallback.hidden=true; full.hidden=false;
+      full.onerror=()=>{full.hidden=true;fallback.hidden=false;};
+      full.src=media(img.dataset.full); full.alt=img.alt; $("lightbox").hidden=false;
+    });
+  });
+  document.querySelectorAll("[data-play]").forEach(b => b.addEventListener("click", () => {
+    const track=tracks.find(t=>t.src===b.dataset.play); if(track) startTrack(track);
+  }));
+  document.querySelectorAll("[data-queue-add]").forEach(b => b.addEventListener("click", () => {
+    const track=tracks.find(t=>t.src===b.dataset.queueAdd); if(track) enqueue(track);
+  }));
+  syncQueueButtons();
 }
-function addQueue(song,album){if(!song)return;queue.push({...song,artist:album.artist,album:album.title});playAt(queue.length-1);}
-function playAt(i){if(!queue.length)return;currentIndex=(i+queue.length)%queue.length;const t=queue[currentIndex];$("audio").src=media(t.src,"audio");$("nowTitle").textContent=t.title;$("nowArtist").textContent=`${t.artist} · ${t.album}`;$("audio").play().then(()=>setPlayState(true)).catch(()=>setPlayState(false));renderQueue();}
-function setPlayState(playing){$("play").querySelector(".symbol").textContent=playing?"Ⅱ":"▶";$("play").querySelector("small").textContent=playing?"Pause":"Play";$("play").title=playing?"Pause song":"Play song";$("play").setAttribute("aria-label",playing?"Pause song":"Play song");}
-function setPlaybackMode(shuffle){shuffleOn=shuffle;$("modeSymbol").textContent=shuffle?"≡":"🔀";$("modeLabel").textContent=shuffle?"Ordered":"Shuffle";$("shuffle").title=shuffle?"Switch to ordered playback":"Turn shuffle on";$("shuffle").setAttribute("aria-label",shuffle?"Switch to ordered playback":"Turn shuffle on");$("shuffle").setAttribute("aria-pressed",String(shuffle));}
-function renderQueue(){$("queueList").innerHTML=queue.length?queue.map((t,i)=>`<div class="queue-item ${i===currentIndex?"current":""}"><span>${i===currentIndex?"♫ ":""}${esc(t.title)} — ${esc(t.artist)}</span></div>`).join(""):'<div class="queue-empty">Your queue is empty.</div>';}
-function fmt(n){if(!Number.isFinite(n))return"0:00";return `${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,"0")}`;}
-$("search").addEventListener("input",render);$("sort").addEventListener("change",render);
-$("minimize").onclick=()=>$("player").classList.add("collapsed");$("launch").onclick=()=>$("player").classList.remove("collapsed");
-$("queueToggle").onclick=()=>{const panel=$("queueList"),open=panel.hidden;panel.hidden=!open;$("queueToggle").textContent=open?"Hide queue ▴":"Show queue ▾";$("queueToggle").setAttribute("aria-expanded",String(open));};
-$("play").onclick=()=>{const a=$("audio");if(!a.src&&queue.length){playAt(0);return;}if(a.paused)a.play().then(()=>setPlayState(true)).catch(()=>{});else a.pause();};
-$("stop").onclick=()=>{const a=$("audio");a.pause();a.currentTime=0;setPlayState(false);};$("back").onclick=()=>playAt(currentIndex-1);$("skip").onclick=()=>playAt(shuffleOn?randomQueueIndex():currentIndex+1);
-function randomQueueIndex(){if(queue.length<2)return currentIndex;let next=currentIndex;while(next===currentIndex)next=Math.floor(Math.random()*queue.length);return next;}
+function syncQueueButtons(){
+  document.querySelectorAll("[data-queue-add]").forEach(b => {
+    const queued=queue.some(t=>t.src===b.dataset.queueAdd);
+    b.disabled=queued; b.textContent=queued?"Queued":"Queue";
+  });
+}
+function enqueue(track){
+  if(!queue.some(t=>t.src===track.src)) queue.push(track);
+  renderQueue();
+}
+function startTrack(track, remember=true){
+  if(!track) return;
+  if(remember && currentTrack && currentTrack.src!==track.src) playbackHistory.push(currentTrack);
+  currentTrack=track;
+  queue=queue.filter(t=>t.src!==track.src);
+  const audio=$("audio");
+  audio.src=media(track.src);
+  $("nowTitle").textContent=track.title;
+  $("nowArtist").textContent=track.artist+" · "+track.album;
+  $("seek").value=0; $("elapsed").textContent="0:00"; $("duration").textContent="0:00";
+  audio.play().catch(()=>setPlayState(false));
+  renderQueue();
+}
+function nextLibraryTrack(){
+  if(!tracks.length) return null;
+  const index=currentTrack ? tracks.findIndex(t=>t.src===currentTrack.src) : -1;
+  if(shuffleOn){
+    const choices=tracks.filter(t=>!currentTrack || t.src!==currentTrack.src);
+    return choices.length ? choices[Math.floor(Math.random()*choices.length)] : tracks[0];
+  }
+  return tracks[(index+1)%tracks.length];
+}
+function advance(automatic){
+  if(queue.length){startTrack(queue[0]);return;}
+  if(!automatic || autoplayOn){startTrack(nextLibraryTrack());return;}
+  setPlayState(false);
+}
+function setPlayState(playing){
+  $("play").querySelector(".symbol").textContent=playing?"Ⅱ":"▶";
+  $("play").querySelector("small").textContent=playing?"Pause":"Play";
+  $("play").title=playing?"Pause song":"Play song";
+  $("play").setAttribute("aria-label",$("play").title);
+}
+function setPlaybackMode(shuffle){
+  shuffleOn=shuffle;
+  $("modeSymbol").textContent=shuffle?"≡":"🔀";
+  $("modeLabel").textContent=shuffle?"Ordered":"Shuffle";
+  $("shuffle").title=shuffle?"Switch to ordered playback":"Turn shuffle on";
+  $("shuffle").setAttribute("aria-label",$("shuffle").title);
+  $("shuffle").setAttribute("aria-pressed",String(shuffle));
+}
+function setAutoplay(on){
+  autoplayOn=on;
+  $("autoplay").textContent="Autoplay: "+(on?"On":"Off");
+  $("autoplay").setAttribute("aria-pressed",String(on));
+}
+function renderQueue(){
+  $("queueList").innerHTML=queue.length ? queue.map((t,i) =>
+    '<button class="queue-item" data-queue-index="'+i+'" aria-label="Play '+esc(t.title)+'">'+
+    '<span>'+esc(t.title)+' — '+esc(t.artist)+'</span><span aria-hidden="true">▶</span></button>'
+  ).join("") : '<div class="queue-empty">Your queue is empty.</div>';
+  syncQueueButtons();
+}
+function fmt(n){if(!Number.isFinite(n)) return "0:00";return Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");}
+$("search").addEventListener("input",render);
+$("sort").addEventListener("change",render);
+$("minimize").onclick=()=>$("player").classList.add("collapsed");
+$("launch").onclick=()=>$("player").classList.remove("collapsed");
+$("queueToggle").onclick=()=>{
+  const panel=$("queueList"), open=panel.hidden; panel.hidden=!open;
+  $("queueToggle").textContent=open?"Hide queue ▴":"Show queue ▾";
+  $("queueToggle").setAttribute("aria-expanded",String(open));
+};
+$("queueList").addEventListener("click",e=>{
+  const b=e.target.closest("[data-queue-index]");
+  if(b) startTrack(queue[Number(b.dataset.queueIndex)]);
+});
+$("play").onclick=()=>{
+  const audio=$("audio");
+  if(!currentTrack){advance(false);return;}
+  if(audio.paused) audio.play().catch(()=>setPlayState(false)); else audio.pause();
+};
+$("stop").onclick=()=>{
+  const audio=$("audio"); audio.pause();
+  if(currentTrack) audio.currentTime=0;
+  setPlayState(false);
+};
+$("back").onclick=()=>{
+  const audio=$("audio");
+  if(currentTrack && audio.currentTime>3){audio.currentTime=0;return;}
+  if(playbackHistory.length) startTrack(playbackHistory.pop(),false);
+  else if(currentTrack) audio.currentTime=0;
+};
+$("skip").onclick=()=>advance(false);
 $("shuffle").onclick=()=>setPlaybackMode(!shuffleOn);
-$("audio").addEventListener("play",()=>setPlayState(true));$("audio").addEventListener("pause",()=>setPlayState(false));$("audio").addEventListener("ended",()=>playAt(shuffleOn?randomQueueIndex():currentIndex+1));
-$("audio").addEventListener("timeupdate",()=>{const a=$("audio");$("seek").value=a.duration?a.currentTime/a.duration*1000:0;$("elapsed").textContent=fmt(a.currentTime);$("duration").textContent=fmt(a.duration);});$("seek").oninput=()=>{const a=$("audio");if(a.duration)a.currentTime=Number($("seek").value)/1000*a.duration;};
-$("closeLightbox").onclick=()=>{$("lightbox").hidden=true;};$("lightbox").onclick=e=>{if(e.target===$("lightbox"))$("lightbox").hidden=true;};
-async function loadCatalog(){try{const r=await fetch(CATALOG_URL,{cache:"no-cache"});if(!r.ok)throw new Error();const data=await r.json();albums=(Array.isArray(data)?data:(data.albums||[])).map(albumWithCover);$("status").hidden=true;render();}catch{albums=[];$("library").innerHTML='<div class="empty">The vault catalog could not be loaded.</div>';$("status").textContent="This page reads /shared/musicvault/catalog.json, which maps your existing album folders and song files.";$("status").hidden=false;}}
-renderQueue();setPlaybackMode(false);loadCatalog();
+$("autoplay").onclick=()=>setAutoplay(!autoplayOn);
+$("audio").addEventListener("play",()=>setPlayState(true));
+$("audio").addEventListener("pause",()=>setPlayState(false));
+$("audio").addEventListener("ended",()=>advance(true));
+$("audio").addEventListener("timeupdate",()=>{
+  const a=$("audio"); $("seek").value=a.duration?a.currentTime/a.duration*1000:0;
+  $("elapsed").textContent=fmt(a.currentTime); $("duration").textContent=fmt(a.duration);
+});
+$("seek").oninput=()=>{const a=$("audio");if(a.duration) a.currentTime=Number($("seek").value)/1000*a.duration;};
+$("closeLightbox").onclick=()=>{$("lightbox").hidden=true;};
+$("lightbox").onclick=e=>{if(e.target===$("lightbox")) $("lightbox").hidden=true;};
+async function loadCatalog(){
+  try{
+    const r=await fetch(CATALOG_URL,{cache:"no-cache"}); if(!r.ok) throw new Error();
+    const data=await r.json(); albums=(Array.isArray(data)?data:(data.albums||[])).map(albumWithCover);
+    tracks=makeTracks(albums); $("status").hidden=true; render();
+  }catch{
+    albums=[]; tracks=[];
+    $("library").innerHTML='<div class="empty">The vault catalog could not be loaded.</div>';
+    $("status").textContent="Check /shared/musicvault/catalog.json."; $("status").hidden=false;
+  }
+}
+renderQueue(); setPlaybackMode(false); setAutoplay(true); loadCatalog();
 </script>
 </body>
 </html>
