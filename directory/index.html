@@ -1,0 +1,102 @@
+---
+layout: null
+permalink: /directory/
+---
+{%- capture raw_paths -%}
+  {%- for p in site.pages -%}
+    {%- assign ext = p.path | split: "." | last | downcase -%}
+    {%- if p.url -%}
+      {%- if ext == "html" or ext == "htm" or ext == "md" or ext == "markdown" -%}
+        {{- p.url -}}|||
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- for f in site.static_files -%}
+    {%- assign ext = f.extname | downcase -%}
+    {%- if ext == ".html" or ext == ".htm" -%}
+      {{- f.path -}}|||
+    {%- endif -%}
+  {%- endfor -%}
+  {%- for post in site.posts -%}
+    {{- post.url -}}|||
+  {%- endfor -%}
+  {%- for collection in site.collections -%}
+    {%- if collection.output and collection.label != "posts" -%}
+      {%- for doc in collection.docs -%}
+        {%- assign ext = doc.path | split: "." | last | downcase -%}
+        {%- if ext == "html" or ext == "htm" or ext == "md" or ext == "markdown" -%}
+          {{- doc.url -}}|||
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- assign raw_list = raw_paths | split: "|||" -%}
+{%- capture clean_paths -%}
+  {%- for raw in raw_list -%}
+    {%- assign path = raw | strip -%}
+    {%- assign tail_html = path | slice: -11, 11 -%}
+    {%- assign tail_htm = path | slice: -10, 10 -%}
+    {%- if tail_html == "/index.html" -%}
+      {%- assign length = path.size | minus: 10 -%}
+      {%- assign path = path | slice: 0, length -%}
+    {%- elsif tail_htm == "/index.htm" -%}
+      {%- assign length = path.size | minus: 9 -%}
+      {%- assign path = path | slice: 0, length -%}
+    {%- endif -%}
+    {%- unless path == empty -%}{{- path -}}|||{%- endunless -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- assign paths = clean_paths | split: "|||" | uniq | sort -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Directory | Ratdoodle</title>
+  <link rel="icon" type="image/png" href="{{ '/shared/favicon.png' | relative_url }}">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#c0cbd0;color:#092cc6;font:16px/1.45 Arial,Helvetica,sans-serif}
+    main{width:min(100% - 32px,620px);margin:28px auto 60px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:30px;line-height:1.1;margin:0}
+    a{color:#092cc6}
+    .home{background:white;text-decoration:none;border-radius:22px;padding:7px 17px}
+    .summary{color:#435b87;font-size:14px}
+    input{width:100%;border:0;border-radius:22px;padding:10px 15px;color:#092cc6;font:inherit}
+    ul{list-style:none;margin:16px 0;padding:0}
+    li{margin:0 0 6px}
+    li a{display:block;padding:8px 12px;border-radius:9px;background:#fff;text-decoration:none;overflow-wrap:anywhere}
+    a:hover,a:focus-visible{text-decoration:underline}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Directory</h1><a class="home" href="{{ '/' | relative_url }}">Home</a></header>
+    <p class="summary" id="count">{{ paths.size }} pages</p>
+    <input id="search" type="search" placeholder="Search pages…" aria-label="Search directory pages">
+    <ul id="pages">
+      {%- for path in paths -%}
+      <li><a href="{{ path | relative_url | escape }}">{{ path | escape }}</a></li>
+      {%- endfor -%}
+    </ul>
+    <p id="empty" hidden>No matching pages.</p>
+  </main>
+  <script>
+    const search = document.getElementById("search");
+    const rows = Array.from(document.querySelectorAll("#pages li"));
+    search.addEventListener("input", () => {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      rows.forEach(row => {
+        row.hidden = !row.textContent.toLowerCase().includes(q);
+        if (!row.hidden) shown++;
+      });
+      document.getElementById("count").textContent = shown + (shown === 1 ? " page" : " pages");
+      document.getElementById("empty").hidden = shown !== 0;
+    });
+  </script>
+</body>
+</html>
